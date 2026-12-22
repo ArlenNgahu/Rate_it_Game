@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rate It: 1 to 10</title>
+<meta name="claude:search" content="A pass-the-phone party game for adults. Players privately rate their own experiences from 1 to 10, then reveal the scores together. Large buttons, plum and coral look, nothing is saved.">
+<style>
+:root{--bg:#f6eef4;--ink:#2b1030;--card:#fff;--hot:#b4234f;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#210c26;--ink:#f8e9f3;--card:#341739;--hot:#ff8a80;--on:#210c26;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#210c26;--ink:#f8e9f3;--card:#341739;--hot:#ff8a80;--on:#210c26;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.5 system-ui,sans-serif}
+main{max-width:32rem;margin:auto;padding:1.25rem}
+h1{font:700 2rem/1.15 Georgia,serif;margin:.5rem 0 1rem}
+button,input{font:inherit;width:100%;box-sizing:border-box;min-height:3.25rem;border-radius:.75rem;border:2px solid var(--ink);padding:.6rem 1rem;background:var(--card);color:var(--ink);margin:.3rem 0}
+button{text-align:left;cursor:pointer}
+button.main{background:var(--hot);border-color:var(--hot);color:var(--on);font-weight:700;text-align:center}
+button[aria-pressed="true"]{border-color:var(--hot);box-shadow:inset 0 0 0 3px var(--hot)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,h1:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+b.n{display:inline-block;min-width:2.2rem;font:700 1.5rem Georgia,serif;color:var(--hot)}
+li{margin:.6rem 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const SCALE = [
+ "It was not worth the body count",
+ "Regrettable—you wished you had just stayed home",
+ "You did not feel it",
+ "Below average—awkward moments, not really clicking",
+ "It was all right, nothing too wild",
+ "Decent enough—checked the box, nothing to brag about",
+ "It was great—you enjoyed it, it wasn't memorable, but you would not mind doing it again",
+ "Memorable—definitely stood out and left you smiling the next day",
+ "Top tier—easily one of your best, you’d go back in a heartbeat",
+ "The greatest experience you ever had—it made you go crazy and you’re obsessed with it"
+];
+const PROMPTS = ["Your most recent time","The one you had the highest hopes for","The most spontaneous one","The one in the most unexpected place","A holiday or vacation one"];
+const app = document.getElementById("app");
+let players = [], round = 0, turn = 0, scores = [];
+
+function el(tag, text, props = {}) {
+  const node = Object.assign(document.createElement(tag), props);
+  if (text) node.textContent = text;
+  return node;
+}
+const button = (text, onclick, className = "") => el("button", text, {type: "button", onclick, className});
+function screen(title, ...nodes) {
+  const h = el("h1", title, {tabIndex: -1});
+  app.replaceChildren(h, ...nodes);
+  h.focus();
+  scrollTo(0, 0);
+}
+
+function setup() {
+  const list = el("p", players.length ? "Playing: " + players.join(", ") : "Add at least two players.");
+  const input = el("input", "", {maxLength: 20, placeholder: "Nickname", ariaLabel: "Player nickname"});
+  const form = el("form", "", {onsubmit(e) {
+    e.preventDefault();
+    const name = input.value.trim();
+    if (name && !players.some(p => p.toLowerCase() === name.toLowerCase())) players.push(name);
+    setup();
+    app.querySelector("input").focus();
+  }});
+  form.append(input, el("button", "Add player", {type: "submit"}));
+  const start = button("We’re all 18+ and want to play", () => { round = 0; newRound(); }, "main");
+  start.disabled = players.length < 2;
+  const clear = button("Clear players", () => { players = []; setup(); });
+  screen("Rate It: 1 to 10", el("p", "Rate only your own experiences. No partner names or details. Anyone can skip. What’s shared here stays here."), list, form, start, ...(players.length ? [clear] : []));
+}
+
+function newRound() { turn = 0; scores = []; handOver(); }
+
+function handOver() {
+  screen("Pass to " + players[turn],
+    el("p", `Round ${round + 1}: ${PROMPTS[round % PROMPTS.length]}. Everyone else, look away.`),
+    button("I’m " + players[turn], rate, "main"));
+}
+
+function rate() {
+  let pick = null;
+  const lock = button("Lock in my score", () => submit(pick), "main");
+  lock.disabled = true;
+  const options = SCALE.map((label, i) => {
+    const b = button("", () => {
+      pick = i + 1;
+      options.forEach(o => o.ariaPressed = String(o === b));
+      lock.disabled = false;
+    });
+    b.ariaPressed = "false";
+    b.append(el("b", String(i + 1), {className: "n"}), label);
+    return b;
+  });
+  screen(PROMPTS[round % PROMPTS.length], ...options, lock, button("Skip this one", () => submit(null)));
+}
+
+function submit(score) {
+  scores.push(score);
+  turn++;
+  if (turn < players.length) return handOver();
+  screen("Everyone’s in", el("p", "Put the phone where everyone can see it."), button("Reveal scores", reveal, "main"));
+}
+
+function reveal() {
+  const list = el("ul");
+  players.forEach((name, i) => list.append(el("li", scores[i] ? `${name}: ${scores[i]}. ${SCALE[scores[i] - 1]}` : `${name}: skipped`)));
+  screen(PROMPTS[round % PROMPTS.length], list,
+    button("Next round", () => { round++; newRound(); }, "main"),
+    button("End game", () => { players = []; scores = []; setup(); }));
+}
+setup();
+</script>
+</body>
+</html>
